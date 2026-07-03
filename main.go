@@ -17,10 +17,11 @@ const (
 )
 
 var (
-	g        *game.Game
-	ctx      js.Value
-	lastTime float64
-	acc      float64
+	g         *game.Game
+	ctx       js.Value
+	lastTime  float64
+	acc       float64
+	frameFunc js.Func
 )
 
 // toastMessage renders the flavor text for an eaten food.
@@ -129,7 +130,9 @@ func frame(this js.Value, args []js.Value) interface{} {
 	if acc > 1000 {
 		acc = interval
 	}
-	for acc >= interval {
+	// Cap catch-up ticks per frame so a degenerate interval can never spin
+	// forever (WASM runs synchronously on the JS thread).
+	for steps := 0; acc >= interval && steps < 10; steps++ {
 		acc -= interval
 		events := g.Update()
 		handleEvents(events)
@@ -137,7 +140,7 @@ func frame(this js.Value, args []js.Value) interface{} {
 	}
 
 	render()
-	js.Global().Call("requestAnimationFrame", js.FuncOf(frame))
+	js.Global().Call("requestAnimationFrame", frameFunc)
 	return nil
 }
 
@@ -179,6 +182,7 @@ func main() {
 		return nil
 	}))
 
-	js.Global().Call("requestAnimationFrame", js.FuncOf(frame))
+	frameFunc = js.FuncOf(frame)
+	js.Global().Call("requestAnimationFrame", frameFunc)
 	select {}
 }
