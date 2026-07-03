@@ -58,13 +58,34 @@ func TestWallCollisionEndsGame(t *testing.T) {
 	g := NewGame(3, 3, 1) // head {1,1} moving right
 	g.Start()
 	g.Foods = nil
-	g.Update() // -> {2,1}
+	g.Update()        // -> {2,1}
 	evs := g.Update() // into wall
 	if g.State != StateGameOver {
 		t.Errorf("state = %v, want GameOver", g.State)
 	}
 	if !hasEvent(evs, "gameover") {
 		t.Errorf("expected gameover event, got %+v", evs)
+	}
+}
+
+func TestUpdateIsNoOpWhenNotPlaying(t *testing.T) {
+	// Menu state: Update does nothing.
+	g := NewGame(20, 20, 1)
+	if evs := g.Update(); evs != nil || g.Tick != 0 {
+		t.Errorf("Update in Menu: events=%v tick=%d, want nil/0", evs, g.Tick)
+	}
+	// GameOver state: Update does nothing.
+	g2 := NewGame(3, 3, 1)
+	g2.Start()
+	g2.Foods = nil
+	g2.Update() // -> {2,1}
+	g2.Update() // into wall -> GameOver
+	tickAtOver := g2.Tick
+	if g2.State != StateGameOver {
+		t.Fatalf("state = %v, want GameOver", g2.State)
+	}
+	if evs := g2.Update(); evs != nil || g2.Tick != tickAtOver {
+		t.Errorf("Update after GameOver: events=%v tick=%d, want nil/%d", evs, g2.Tick, tickAtOver)
 	}
 }
 

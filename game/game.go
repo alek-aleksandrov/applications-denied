@@ -22,11 +22,11 @@ type Event struct {
 
 // Game is the full game state machine.
 type Game struct {
-	Board   *Board
-	State   State
-	Score   int
-	Tick    int
-	Foods   []Food
+	Board *Board
+	State State
+	Score int
+	Tick  int
+	Foods []Food
 
 	spawner    *Spawner
 	w, h       int
