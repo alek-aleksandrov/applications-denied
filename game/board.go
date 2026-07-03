@@ -97,8 +97,7 @@ func (b *Board) Occupies(p Point) bool {
 // snake's own body, signalling game over. On a false return the board is left
 // unmutated.
 func (b *Board) Advance(grow bool) bool {
-	b.Dir = b.pendingDir
-	d := b.Dir.Delta()
+	d := b.pendingDir.Delta()
 	head := b.Snake[0]
 	next := Point{head.X + d.X, head.Y + d.Y}
 
@@ -117,6 +116,9 @@ func (b *Board) Advance(grow bool) bool {
 		}
 	}
 
+	// Commit the buffered direction only once the move is known to succeed,
+	// so a collision leaves the board unmutated.
+	b.Dir = b.pendingDir
 	b.Snake = append([]Point{next}, b.Snake...)
 	if !grow {
 		b.Snake = b.Snake[:len(b.Snake)-1]

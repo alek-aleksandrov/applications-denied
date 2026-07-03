@@ -38,17 +38,19 @@ func TestSetDirectionIgnoresReversal(t *testing.T) {
 
 func TestSetDirectionBuffersOnePerTick(t *testing.T) {
 	b := NewBoard(20, 20) // moving right
-	b.SetDirection(DirUp)   // valid turn, buffered
-	b.SetDirection(DirDown) // reversal of committed Dir (right)? no — Down is legal vs right,
-	// but it must be judged against committed Dir, so it overwrites to Down.
-	// To keep the test unambiguous, assert the *committed* guard instead:
-	b2 := NewBoard(20, 20)
-	b2.SetDirection(DirUp)
-	b2.Advance(false)
-	if b2.Head() != (Point{10, 9}) {
-		t.Errorf("head = %v, want {10,9} after turning up", b2.Head())
+	b.SetDirection(DirUp)
+	b.Advance(false) // now committed Dir is Up, head at {10,9}
+	if b.Head() != (Point{10, 9}) {
+		t.Fatalf("head = %v, want {10,9} after turning up", b.Head())
 	}
-	_ = b
+	// Two turns buffered in one tick: Left is legal, Down reverses the
+	// committed Up and must be rejected, leaving Left buffered.
+	b.SetDirection(DirLeft)
+	b.SetDirection(DirDown)
+	b.Advance(false)
+	if b.Head() != (Point{9, 9}) {
+		t.Errorf("head = %v, want {9,9} (Left buffered; Down rejected as reversal)", b.Head())
+	}
 }
 
 func TestAdvanceGrowKeepsTail(t *testing.T) {
@@ -94,6 +96,32 @@ func TestAdvanceSelfCollisionReturnsFalse(t *testing.T) {
 	// next head {9,10} is currently a body cell -> collision
 	if b.Advance(true) {
 		t.Error("moving into own body should return false")
+	}
+}
+
+func TestAdvanceFalseReturnLeavesBoardUnmutated(t *testing.T) {
+	b := NewBoard(20, 20)
+	b.SetDirection(DirUp)
+	b.Advance(true)
+	b.SetDirection(DirLeft)
+	b.Advance(true)
+	// Buffer a legal turn (Down) whose move would hit the snake's own body.
+	b.SetDirection(DirDown)
+	before := append([]Point(nil), b.Snake...)
+	beforeDir := b.Dir
+	if b.Advance(true) {
+		t.Fatal("expected self-collision to return false")
+	}
+	if b.Dir != beforeDir {
+		t.Errorf("Dir = %v after false return, want unchanged %v", b.Dir, beforeDir)
+	}
+	if len(b.Snake) != len(before) {
+		t.Fatalf("snake length changed on false return: %d vs %d", len(b.Snake), len(before))
+	}
+	for i := range before {
+		if b.Snake[i] != before[i] {
+			t.Errorf("snake[%d] = %v after false return, want %v", i, b.Snake[i], before[i])
+		}
 	}
 }
 
